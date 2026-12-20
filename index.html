@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Two-touch reminder and same-hour refill</title>
+<script>
+(function(){
+  var p=new URLSearchParams(location.search);
+  var ar=(p.get('lang')||'').toLowerCase().indexOf('ar')===0;
+  document.title = ar ? 'تذكير على مرتين وإعادة ملء الفراغ في نفس الساعة' : 'Two-touch reminder and same-hour refill';
+})();
+</script>
 <style>
   :root{
     --ink:#17211c; --muted:#5b6a62; --line:#d8ddd6; --bg:#f7f8f5; --card:#ffffff;
