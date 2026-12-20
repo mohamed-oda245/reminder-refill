@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two-touch reminder and same-hour refill</title>
+<style>
+  :root{
+    --ink:#17211c; --muted:#5b6a62; --line:#d8ddd6; --bg:#f7f8f5; --card:#ffffff;
+    --green:#0a7d63; --green-soft:#e6f2ee; --amber:#a86400; --amber-soft:#fdf3e2;
+    --red:#9b2c2c; --red-soft:#fbeaea; --blue:#1f5f9e; --blue-soft:#e8f0f8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:baseline;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--line);background:var(--card)}
+  header>div:first-child{flex:1 1 420px;min-width:0}
+  .sub{max-width:62ch}
+  h1{font-size:19px;margin:0;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:13px}
+  .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer}
+  button.primary{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+  button:disabled{opacity:.45;cursor:default}
+  main{padding:18px 20px 40px;max-width:1180px;margin:0 auto}
+  .banner{background:var(--amber-soft);border:1px solid #f0dcb8;color:#6a4700;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:14px}
+  .board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:16px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;text-align:start}
+  .stat:hover{border-color:#b9c3bb}
+  .stat .k{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .stat .v{font-size:26px;font-weight:700;line-height:1.1;margin-top:2px}
+  .stat.good .v{color:var(--green)} .stat.warn .v{color:var(--amber)} .stat.bad .v{color:var(--red)}
+  .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:14px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}.board{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 10px}
+  .row{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px dashed #e6eae5;font-size:13.5px}
+  .row:last-child{border-bottom:0}
+  .t{font-variant-numeric:tabular-nums;color:var(--muted);min-width:44px}
+  .who{font-weight:600;min-width:88px}
+  .tag{font-size:11px;padding:2px 7px;border-radius:999px;white-space:nowrap}
+  .tag.yes{background:var(--green-soft);color:var(--green)}
+  .tag.no{background:var(--red-soft);color:var(--red)}
+  .tag.change{background:var(--amber-soft);color:var(--amber)}
+  .tag.offer{background:var(--blue-soft);color:var(--blue)}
+  .tag.taken{background:var(--green-soft);color:var(--green)}
+  .tag.silent{background:#eef0ee;color:var(--muted)}
+  .tag.reminder{background:#eef2f7;color:#3d5573}
+  .slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  @media(max-width:900px){.slots{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  .slot{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px;min-height:46px}
+  .slot .u{font-weight:700;font-variant-numeric:tabular-nums}
+  .slot .s{color:var(--muted)}
+  .slot.freed{background:var(--red-soft);border-color:#efc9c9}
+  .slot.refilled{background:var(--green-soft);border-color:#c3e0d6}
+  .slot.silent{background:#f1f3f1}
+  .note{color:var(--muted);font-size:12.5px;margin-top:10px}
+  .sources{font-size:12.5px;color:var(--muted);margin-top:16px;line-height:1.6}
+  .drill{position:fixed;inset:0;background:rgba(15,22,18,.45);display:none;align-items:center;justify-content:center;padding:20px}
+  .drill.open{display:flex}
+  .drill .panel{background:#fff;border-radius:12px;max-width:720px;width:100%;max-height:80vh;overflow:auto;padding:16px}
+  .drill table{width:100%;border-collapse:collapse;font-size:13px}
+  .drill th,.drill td{text-align:start;padding:6px 8px;border-bottom:1px solid #eceeec}
+  .badge{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--muted)}
+  .ar{direction:rtl;unicode-bidi:isolate;display:inline-block}
+  .t,.slot .u{direction:ltr;unicode-bidi:isolate}
+  .body{unicode-bidi:plaintext}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="title">Two-touch reminder and same-hour refill</h1>
+    <div class="sub" id="subtitle"></div>
+  </div>
+  <div class="toolbar">
+    <span class="badge" id="seeded"></span>
+    <button id="langBtn">العربية</button>
+    <button id="runBtn" class="primary">Run the day</button>
+    <button id="resetBtn">Reset</button>
+  </div>
+</header>
+<main>
+  <div class="banner" id="banner"></div>
+  <div class="board" id="board"></div>
+  <div class="grid">
+    <section class="card">
+      <h2 id="hMessages">Message log</h2>
+      <div id="log"></div>
+    </section>
+    <section class="card">
+      <h2 id="hTomorrow">Tomorrow's list</h2>
+      <div class="slots" id="slots"></div>
+      <p class="note" id="listNote"></p>
+    </section>
+  </div>
+  <p class="sources" id="sources"></p>
+</main>
+<div class="drill" id="drill"><div class="panel"><div id="drillBody"></div><p style="margin-top:12px"><button id="drillClose">Close</button></p></div></div>
+<script>
+const T = {
+  en: {
+    title: "Two-touch reminder and same-hour refill",
+    subtitle: "A seeded clinic day: 24 appointments, a 48-hour and a 2-hour reminder, replies of yes / no / change, and every freed slot offered to the waiting list in the same hour.",
+    seeded: "Seeded data, not a real clinic",
+    banner: "A seeded day: the appointments, names and replies are generated to show the mechanism, not taken from a clinic. The 48-hour and 2-hour reminder timings are from two published vendor guides, cited at the foot of this page. No percentage improvement is claimed.",
+    run: "Run the day", reset: "Reset", lang: "العربية",
+    messages: "Message log", tomorrow: "Tomorrow's list",
+    listNote: "Green: freed and refilled the same hour. Red: freed and still empty. Grey: no answer yet.",
+    stats: { booked:"Booked for tomorrow", confirmed:"Confirmed", freed:"Freed", refilled:"Refilled same hour", unfilled:"Still empty", median:"Median refill time" },
+    sources: "Evidence: Zavis guide, last reviewed 4 Dec 2026, https://www.zavis.ai/guides/reduce-patient-no-shows-uae (a reminder a day ahead, two-way confirm or cancel, same-day refill); Clinit, 11 May 2026, https://clinit.app/blog/reduce-clinic-no-shows-30-percent (48-hour plus 2-hour two-touch). Both read 16 Dec 2026. The appointments here are seeded; the reminder timings and the refill rule are what those sources describe.",
+    tags: { yes:"yes", no:"no", change:"change", offer:"offer", taken:"taken", silent:"no answer", reminder:"reminder" },
+    msg: {
+      firstTouch: n => n + " reminders sent two days ahead, one per appointment.",
+      silent: "No answer to the first touch; the second goes out on the day.",
+      second: slot => "Second reminder: your appointment is at " + slot + " today.",
+      opened: slot => "A slot opened at " + slot + ". Can you take it?",
+      noOne: slot => "No one on the waiting list could take " + slot + ".",
+      yes: "أيوه", no: "لأ، مش هينفع", change: "مش هينفع اليوم، عايز أغيّر", taken: "نعم، هاجي", declined: "لأ، مش هينفع"
+    },
+    minutes: "min", drillTitle: "The rows behind this number", press: "Press Run the day."
+  },
+  ar: {
+    title: "تذكير على مرتين وإعادة ملء الفراغ في نفس الساعة",
+    subtitle: "يوم عيادة تجريبي: ٢٤ موعدًا، تذكير قبل ٤٨ ساعة وقبل ساعتين، وردّ بـ نعم أو لا أو تغيير، وكل موعد يُفرغ يُعرض على قائمة الانتظار في نفس الساعة.",
+    seeded: "بيانات تجريبية وليست عيادة حقيقية",
+    banner: "يوم تجريبي: المواعيد والأسماء والردود مولّدة لإظهار آلية العمل وليست من عيادة حقيقية. أوقات التذكير (٤٨ ساعة وساعتان) مأخوذة من دليلين منشورين من شركتين، مذكورين في أسفل الصفحة. ولا نَدّعي أي نسبة تحسّن.",
+    run: "شغّل اليوم", reset: "إعادة", lang: "English",
+    messages: "سجل الرسائل", tomorrow: "قائمة الغد",
+    listNote: "أخضر: أُفرغ وأُعيد ملؤه في نفس الساعة. أحمر: أُفرغ وما زال فارغًا. رمادي: لا ردّ بعد.",
+    stats: { booked:"محجوز للغد", confirmed:"مؤكد", freed:"أُفرغ", refilled:"أُعيد ملؤه", unfilled:"ما زال فارغًا", median:"وسيط زمن الملء" },
+    sources: "المصادر: دليل Zavis، آخر مراجعة ٤ ديسمبر ٢٠٢٦، https://www.zavis.ai/guides/reduce-patient-no-shows-uae (تذكير قبل يوم، تأكيد أو إلغاء في اتجاهين، إعادة ملء في نفس اليوم)؛ Clinit، ١١ مايو ٢٠٢٦، https://clinit.app/blog/reduce-clinic-no-shows-30-percent (تذكير قبل ٤٨ ساعة وقبل ساعتين). قُرئا في ١٦ ديسمبر ٢٠٢٦. المواعيد هنا تجريبية؛ أوقات التذكير وقاعدة إعادة الملء هما ما تصفه المصادر.",
+    tags: { yes:"نعم", no:"لا", change:"تغيير", offer:"عرض", taken:"تم", silent:"لا ردّ", reminder:"تذكير" },
+    msg: {
+      firstTouch: n => "أُرسل " + n + " تذكيرًا قبل يومين، واحد لكل موعد.",
+      silent: "لا ردّ على التذكير الأول؛ الثاني يُرسل في نفس اليوم.",
+      second: slot => "تذكير ثانٍ: موعدك اليوم الساعة " + slot + ".",
+      opened: slot => "توفّر موعد الساعة " + slot + ". تقدر تحضره؟",
+      noOne: slot => "لا أحد في قائمة الانتظار استطاع أخذ موعد " + slot + ".",
+      yes: "أيوه", no: "لأ، مش هينفع", change: "مش هينفع اليوم، عايز أغيّر", taken: "نعم، هاجي", declined: "لأ، مش هينفع"
+    },
+    minutes: "دقيقة", drillTitle: "الصفوف التي بُني عليها هذا الرقم", press: "اضغط «شغّل اليوم»."
+  }
+};
+let lang = "en";
+
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+const SERVICES = ["cleaning","filling","checkup","ortho","extraction"];
+const NAMES = [
+  ["Ahmed S.","أحمد س."],["Fatima H.","فاطمة ح."],["Omar K.","عمر خ."],["Layla M.","ليلى م."],
+  ["Youssef I.","يوسف إ."],["Nour A.","نور ع."],["Karim F.","كريم ف."],["Huda S.","هدى س."],
+  ["Tarek N.","طارق ن."],["Salma F.","سلمى ف."],["Mostafa R.","مصطفى ر."],["Dina T.","دينا ط."],
+  ["Hassan G.","حسن ج."],["Mariam E.","مريم إ."],["Ali B.","علي ب."],["Rania M.","رانيا م."],
+  ["Sherif A.","شريف أ."],["Yasmin K.","ياسمين ك."],["Amr Z.","عمرو ز."],["Nada H.","ندى ح."],
+  ["Khaled S.","خالد س."],["Aya M.","آية م."],["Wael D.","وائل د."],["Sara O.","سارة ع."]
+];
+const WAIT = [
+  ["Ibrahim M.","إبراهيم م."],["Ghada R.","غادة ر."],["Sameh T.","سامح ت."],["Rasha N.","رشا ن."],
+  ["Bassem A.","باسم أ."],["Hanan F.","حنان ف."],["Adel K.","عادل ك."],["Mona S.","منى س."]
+];
+
+function buildDay(){
+  const appts = NAMES.map((n,i)=>({
+    id:"A"+String(i+1).padStart(2,"0"), name:n,
+    slot:String(9+Math.floor(i/2)).padStart(2,"0")+":"+(i%2?"30":"00"),
+    service:SERVICES[i%SERVICES.length], status:"booked", refilledBy:null
+  }));
+  const plan = appts.map((a,i)=>{ if(i%8===3) return "no"; if(i%11===7) return "change"; if(i%8===6) return "silent"; return "yes"; });
+  const wait = WAIT.map((n,i)=>({id:"W"+String(i+1).padStart(2,"0"), name:n, service:SERVICES[(i+2)%SERVICES.length], taken:false}));
+  return {appts, plan, wait, log:[], counters:{confirmed:0, freed:0, refilled:0, refillMinutes:[]}};
+}
+
+let state=null, timers=[], running=false;
+const params = new URLSearchParams(location.search);
+const SPEED = params.has("auto") ? 0 : 1;
+if (params.get("lang") === "ar") lang = "ar";
+const $ = id => document.getElementById(id);
+
+function reset(){
+  timers.forEach(clearTimeout); timers=[]; running=false; state=buildDay();
+  $("runBtn").disabled=false; render();
+}
+
+function log(t, who, tag, key, arg){ state.log.push({t, who, tag, key, arg}); }
+
+function run(){
+  if(running) return;
+  running=true; $("runBtn").disabled=true;
+  const s=state; let delay=0;
+  const step=(fn,ms=380)=>{ delay += ms*SPEED; timers.push(setTimeout(fn,delay)); };
+
+  step(()=>{ log("T-48h", "—", "reminder", "firstTouch", s.appts.length); render(); }, 120);
+
+  s.appts.forEach((a,i)=>{
+    const reply=s.plan[i];
+    if(reply==="silent"){ step(()=>{ a.status="silent"; log("T-24h", a.name, "silent", "silent"); render(); }); return; }
+    step(()=>{
+      if(reply==="yes"){ a.status="confirmed"; s.counters.confirmed++; log("T-24h", a.name, "yes", "yes"); }
+      else if(reply==="no"){ a.status="freed"; s.counters.freed++; log("T-24h", a.name, "no", "no"); offerSlot(a); }
+      else { a.status="freed"; s.counters.freed++; log("T-24h", a.name, "change", "change"); offerSlot(a); }
+      render();
+    });
+  });
+
+  s.appts.forEach(a=>{ if(a.status==="silent") step(()=>{ log("T-2h", a.name, "reminder", "second", a.slot); render(); }, 420); });
+
+  step(()=>{ running=false; $("runBtn").disabled=false; render(); }, 700);
+}
+
+function offerSlot(a){
+  const s=state;
+  const cands=s.wait.filter(w=>!w.taken).sort((x,y)=> (x.service===a.service?0:1)-(y.service===a.service?0:1) || x.id.localeCompare(y.id));
+  if(!cands.length){ log("same hour","—","silent","noOne", a.slot); return; }
+  const minutes = 6 + (s.counters.refillMinutes.length*3)%14;
+  log("+0 min", cands[0].name, "offer", "opened", a.slot);
+  const escalate = (s.counters.refillMinutes.length===2 || s.counters.refillMinutes.length===5) && cands[1];
+  if(escalate){
+    log("+"+(minutes-2)+" min", cands[0].name, "no", "declined");
+    cands[1].taken=true; a.refilledBy=cands[1]; a.status="refilled";
+    s.counters.refilled++; s.counters.refillMinutes.push(minutes);
+    log("+"+minutes+" min", cands[1].name, "taken", "taken");
+    return;
+  }
+  cands[0].taken=true; a.refilledBy=cands[0]; a.status="refilled";
+  s.counters.refilled++; s.counters.refillMinutes.push(minutes);
+  log("+"+minutes+" min", cands[0].name, "taken", "taken");
+}
+
+function median(xs){ if(!xs.length) return "—"; const a=[...xs].sort((p,q)=>p-q), m=Math.floor(a.length/2);
+  return (a.length%2? a[m] : Math.round((a[m-1]+a[m])/2)) + " " + T[lang].minutes; }
+
+function render(){
+  const t=T[lang], s=state;
+  document.documentElement.lang=lang; document.documentElement.dir = lang==="ar"?"rtl":"ltr";
+  $("title").textContent=t.title; $("subtitle").textContent=t.subtitle; $("seeded").textContent=t.seeded;
+  $("runBtn").textContent=t.run; $("resetBtn").textContent=t.reset; $("langBtn").textContent=t.lang;
+  $("hMessages").textContent=t.messages; $("hTomorrow").textContent=t.tomorrow; $("listNote").textContent=t.listNote;
+  $("banner").textContent=t.banner;
+  $("sources").textContent=t.sources;
+
+  const booked = s.appts.filter(a=>a.status!=="freed").length;
+  const empty = s.appts.filter(a=>a.status==="freed").length;
+  const stats = [
+    ["booked", booked, "good", ()=>s.appts.map(a=>({id:a.id,slot:a.slot,service:a.service,status:a.status}))],
+    ["confirmed", s.counters.confirmed, "good", ()=>s.appts.filter(a=>a.status==="confirmed").map(a=>({id:a.id,slot:a.slot,name:a.name[0]}))],
+    ["freed", s.counters.freed, "warn", ()=>s.appts.filter(a=>a.status==="freed"||a.status==="refilled").map(a=>({id:a.id,slot:a.slot,name:a.name[0],status:a.status}))],
+    ["refilled", s.counters.refilled, "good", ()=>s.appts.filter(a=>a.status==="refilled").map(a=>({id:a.id,slot:a.slot,by:a.refilledBy?a.refilledBy.name[0]:""}))],
+    ["unfilled", empty, empty?"bad":"good", ()=>s.appts.filter(a=>a.status==="freed").map(a=>({id:a.id,slot:a.slot}))],
+    ["median", median(s.counters.refillMinutes), "good", ()=>s.counters.refillMinutes.map((m,i)=>({offer:i+1,minutes:m}))]
+  ];
+  $("board").innerHTML = stats.map(([k,v,cls],i)=>`<div class="stat ${cls}" data-i="${i}"><div class="k">${t.stats[k]}</div><div class="v">${v}</div></div>`).join("");
+  document.querySelectorAll(".stat").forEach(el=>el.onclick=()=>drill(stats[+el.dataset.i]));
+
+  $("log").innerHTML = s.log.map(r=>`<div class="row"><span class="t">${r.t}</span><span class="who">${Array.isArray(r.who) ? r.who[lang==="ar"?1:0] : r.who}</span><span class="tag ${r.tag}">${t.tags[r.tag]||r.tag}</span><span class="body">${(typeof t.msg[r.key]==="function") ? t.msg[r.key](r.arg) : t.msg[r.key]}</span></div>`).join("")
+    || `<p class="note">${t.press}</p>`;
+
+  $("slots").innerHTML = s.appts.map(a=>{
+    const cls = a.status==="refilled"?"refilled":a.status==="freed"?"freed":a.status==="silent"?"silent":"";
+    const label = a.refilledBy ? a.refilledBy.name[lang==="ar"?1:0] : a.status==="freed" ? (lang==="ar"?"فارغ":"empty") : a.name[lang==="ar"?1:0];
+    return `<div class="slot ${cls}"><div class="u">${a.slot}</div><div class="s">${label}</div></div>`;
+  }).join("");
+}
+
+function drill([key, value, , rowsFn]){
+  const t=T[lang], rows=rowsFn();
+  let body=`<h3 style="margin:0 0 10px">${t.drillTitle}: <strong>${t.stats[key]} = ${value}</strong></h3>`;
+  if(rows.length){
+    const keys=Object.keys(rows[0]);
+    body+=`<table><thead><tr>${keys.map(k=>`<th>${k}</th>`).join("")}</tr></thead><tbody>`+
+      rows.map(r=>`<tr>${keys.map(k=>`<td>${r[k]===null||r[k]===undefined?"":r[k]}</td>`).join("")}</tr>`).join("")+`</tbody></table>`;
+  }
+  $("drillBody").innerHTML=body; $("drill").classList.add("open");
+}
+
+$("runBtn").onclick=run; $("resetBtn").onclick=reset;
+$("langBtn").onclick=()=>{ lang = lang==="en"?"ar":"en"; render(); };
+$("drillClose").onclick=()=>$("drill").classList.remove("open");
+$("drill").onclick=(e)=>{ if(e.target.id==="drill") e.currentTarget.classList.remove("open"); };
+reset();
+if (SPEED === 0) setTimeout(run, 30);
+</script>
+</body>
+</html>
