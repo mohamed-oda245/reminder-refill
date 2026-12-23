@@ -55,6 +55,8 @@
   .slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
   @media(max-width:900px){.slots{grid-template-columns:repeat(3,minmax(0,1fr))}}
   .slot{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px;min-height:46px}
+  .card:has(.slots){border:0;background:transparent;padding:0}
+  #banner,#sources{max-width:70ch}
   .slot .u{font-weight:700;font-variant-numeric:tabular-nums}
   .slot .s{color:var(--muted)}
   .slot.freed{background:var(--red-soft);border-color:#efc9c9}
